@@ -323,6 +323,11 @@ button {
 .p-card:active {
   background: #444;
 }
+/* Drawn before the app has loaded: a real card in every respect but the
+   handlers, so swapping in the real one changes nothing on screen. */
+.p-ghost {
+  pointer-events: none;
+}
 .p-card .p-name {
   font-size: 15px;
   line-height: 20px;

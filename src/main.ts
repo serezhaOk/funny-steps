@@ -21,6 +21,7 @@ import {
   listProjects,
   makeAutosave,
   randomName,
+  forgetNames,
   renameProject,
   saveProject,
   type ProjectRow,
@@ -191,19 +192,36 @@ async function ensureAudio(): Promise<void> {
 
 // ------------------------------------------------------------ projects UI ---
 let rows: ProjectRow[] = [];
+/** Have rows ever come back from the server this session? */
+let listed = false;
 
 async function showProjects(): Promise<void> {
   transport.stop();
   $('#app').hidden = true;
   $('#projects').hidden = false;
   closeMenus();
-  renderProjects(); // show the empty state at once; rows fill in below
+  // Painting before the fetch would replace the shelf drawn pre-paint with
+  // the empty state — "create your first project" flashed at someone who
+  // has plenty. Show what is known instead: the rows if we have them, the
+  // pre-paint shelf if it is up, and otherwise placeholders rather than a
+  // bare screen or a wrong answer.
+  if (listed) renderProjects();
+  else renderPlaceholders();
   try {
     rows = await listProjects();
+    listed = true;
   } catch {
-    rows = [];
+    if (!listed) rows = [];
   }
   renderProjects();
+}
+
+/** Stand-ins while the first fetch is in flight, if nothing is on screen. */
+function renderPlaceholders(): void {
+  const list = $('#p-list');
+  if (list.childElementCount) return; // the pre-paint shelf is already up
+  list.classList.remove('empty');
+  list.innerHTML = '<span class="p-card p-ghost"></span>'.repeat(2);
 }
 
 function renderProjects(): void {
@@ -323,6 +341,7 @@ function wireProjects(): void {
     const act = (e.target as HTMLElement).closest('button')?.dataset.act;
     if (act !== 'signout') return;
     await signOut();
+    forgetNames(); // the next person here is not necessarily this one
     location.reload();
   });
 
@@ -677,6 +696,7 @@ function wireLanding(): void {
       $('#projects').hidden = true;
       $('#app').hidden = true;
       $('#landing').hidden = false;
+      forgetNames();
       const issue = consumeAuthIssue();
       if (issue) setLandingMsg(issue, true);
     }

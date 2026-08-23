@@ -90,6 +90,35 @@ const rejected = await open('sqia-auth', {
 });
 console.log('REFRESH_REJECTED:', JSON.stringify(rejected));
 
+// With the app bundle blocked entirely, the pre-paint script alone has to
+// put a returning visitor in the library, with the shelf they saw last time.
+// That is exactly the window where the sign-in screen used to flash.
+const prepaint = await (async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
+  await page.goto(URL);
+  await page.evaluate(
+    ([s, names]) => {
+      localStorage.setItem('sqia-auth', s);
+      localStorage.setItem('sqia-projects', JSON.stringify({ names }));
+    },
+    [fakeSession, ['Motile Volvox', 'Green Euglena']]
+  );
+  await page.route('**/assets/*.js', (r) => r.abort());
+  await page.reload();
+  const seen = await page.evaluate(() => ({
+    landing: !document.getElementById('landing').hidden,
+    projects: !document.getElementById('projects').hidden,
+    cards: [...document.querySelectorAll('#p-list .p-card')].map(
+      (c) => c.textContent
+    ),
+    emptyState: !!document.querySelector('.p-empty'),
+  }));
+  await page.close();
+  return seen;
+})();
+console.log('PREPAINT:', JSON.stringify(prepaint));
+
 const manifest = await (async () => {
   const page = await browser.newPage();
   const res = await page.goto(new global.URL('/manifest.webmanifest', URL).href);
@@ -113,6 +142,10 @@ const ok =
   !down.settled.landing &&
   down.settled.projects &&
   rejected.settled.landing &&
+  !prepaint.landing &&
+  prepaint.projects &&
+  !prepaint.emptyState &&
+  prepaint.cards.join() === 'Motile Volvox,Green Euglena' &&
   /Already Used/.test(rejected.settled.msg) &&
   manifest.display === 'standalone' &&
   manifest.icons.every(([, s]) => s === 200);

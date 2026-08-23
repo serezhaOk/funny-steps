@@ -175,6 +175,39 @@
     </div>
 
     <script>
+      // Runs before the first paint, so a returning visitor never sees the
+      // sign-in screen. The app bundle is large enough that deciding this
+      // once it has parsed means a visible flash of the wrong screen — by
+      // then the browser has already painted the sign-in markup.
+      (function () {
+        try {
+          var raw = localStorage.getItem('sqia-auth');
+          if (!raw || !JSON.parse(raw).refresh_token) return;
+          document.getElementById('landing').hidden = true;
+          document.getElementById('projects').hidden = false;
+          // Paint the library the visitor saw last time, straight away, so
+          // the screen does not sit empty while the rows are fetched. These
+          // are look-alikes with no handlers; the real cards replace them
+          // the moment the list arrives, with nothing visibly changing.
+          var seen = localStorage.getItem('sqia-projects');
+          var names = seen ? JSON.parse(seen).names : null;
+          if (!names || !names.length) return;
+          var list = document.getElementById('p-list');
+          list.innerHTML = names
+            .map(function (n) {
+              var el = document.createElement('span');
+              el.className = 'p-name';
+              el.textContent = n;
+              return '<span class="p-card p-ghost">' + el.outerHTML + '</span>';
+            })
+            .join('');
+          document.getElementById('create-new').hidden = false;
+        } catch (e) {
+          // No storage, or something unreadable in it: fall back to the
+          // sign-in screen, which is what the markup already shows.
+        }
+      })();
+
       // Surface any startup error on screen (mobile has no console).
       window.__bootErr = function (m) {
         var e = document.getElementById('boot-err');

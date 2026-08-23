@@ -22,6 +22,9 @@ page.on('console', (m) => {
 await page.goto(URL);
 await page.evaluate(() => window.__showProjects());
 await page.waitForSelector('#projects:not([hidden])', { timeout: 15000 });
+// Placeholders hold the screen until the first fetch settles; the empty
+// state is only the truth once it has.
+await page.waitForSelector('.p-empty', { timeout: 20000 });
 
 const empty = await page.evaluate(() => ({
   title: document.querySelector('.p-title').textContent,

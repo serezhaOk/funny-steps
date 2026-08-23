@@ -43,13 +43,41 @@ export function randomName(): string {
   return creature;
 }
 
+/**
+ * Just the names, for the pre-paint script in index.html to draw the shelf
+ * before the rows have been fetched. Names only — the patterns themselves
+ * are worth a round trip, an empty screen is not.
+ */
+const SEEN_KEY = 'sqia-projects';
+
+function rememberNames(rows: ProjectRow[]): void {
+  try {
+    localStorage.setItem(
+      SEEN_KEY,
+      JSON.stringify({ names: rows.map((r) => r.name) })
+    );
+  } catch {
+    // Storage unavailable: the library just fetches as before.
+  }
+}
+
+export function forgetNames(): void {
+  try {
+    localStorage.removeItem(SEEN_KEY);
+  } catch {
+    // As above.
+  }
+}
+
 export async function listProjects(): Promise<ProjectRow[]> {
   const { data, error } = await supabase
     .from('projects')
     .select('id, name, bpm, root_pc, scale, tracks, updated_at')
     .order('updated_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []) as ProjectRow[];
+  const rows = (data ?? []) as ProjectRow[];
+  rememberNames(rows);
+  return rows;
 }
 
 export async function createProject(
